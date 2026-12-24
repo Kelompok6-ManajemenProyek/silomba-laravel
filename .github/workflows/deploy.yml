@@ -50,6 +50,7 @@ jobs:
           security: loose
           server-dir: /htdocs/
           local-dir: ./laravel-app/
+          state-name: .ftp-deploy-sync-state.json
           exclude: |
             **/.env
             **/.git*
