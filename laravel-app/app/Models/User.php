@@ -2,39 +2,42 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    protected $table = 'users';
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
     protected $fillable = [
-        'nama',
-        'nim',
-        'email',
-        'username',
-        'password',
-        'role',
-        'status',
+        'nama', 'username', 'email', 'no_whatsapp', 'organisasi', 'alasan', 'nim',
+        'foto', 'password', 'role', 'status', 'catatan_status',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
-    protected $hidden = [
-        'password',
-        'remember_token',
-    ];
+    protected $hidden = ['password', 'remember_token'];
+
+    protected function casts(): array
+    {
+        return ['password' => 'hashed'];
+    }
+
+    public function lomba(): HasMany
+    {
+        return $this->hasMany(Lomba::class, 'pic_id');
+    }
+
+    public function isAkama(): bool
+    {
+        return $this->role === 'akama';
+    }
+
+    public function isPic(): bool
+    {
+        return $this->role === 'pic';
+    }
+
+    public function isAktif(): bool
+    {
+        return $this->status === 'aktif';
+    }
 }

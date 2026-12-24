@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title') | SILOMBA</title>
+    <title>@yield('title') | {{ $namaSitus ?? 'SILOMBA' }}</title>
     <link rel="stylesheet" href="{{ asset('assets/css/style.css') }}">
     <script>
         if (localStorage.getItem('theme') === 'dark') {
@@ -55,7 +55,7 @@
                 <img src="{{ asset('picture/logo silomba.png') }}" alt="Logo SILOMBA">
             </span>
             <div class="sidebar-brand-text">
-                <strong>SILOMBA</strong>
+                <strong>{{ $namaSitus ?? 'SILOMBA' }}</strong>
                 <small>{{ strtoupper(Auth::user()->role) }}</small>
             </div>
         </div>
@@ -78,52 +78,53 @@
                 <span class="menu-icon">📊</span> Dashboard
             </a>
             @if (Auth::user()->role === 'akama')
-                <a class="{{ request()->routeIs('akama.competitions.*') && request()->query('status') !== 'semua' ? 'active' : '' }}" href="{{ route('akama.competitions.index') }}">
-                    <span class="menu-icon">📥</span> Pengajuan Lomba
+                <a class="{{ request()->routeIs('akama.pic.*') ? 'active' : '' }}" href="{{ route('akama.pic.index') }}">
+                    <span class="menu-icon">👥</span> Akun PIC
+                    @if ($menuHitung['akun'] > 0)<span class="nav-count">{{ $menuHitung['akun'] }}</span>@endif
                 </a>
-                <a class="{{ request()->routeIs('akama.competitions.*') && request()->query('status') === 'semua' ? 'active' : '' }}" href="{{ route('akama.competitions.index', ['status' => 'semua']) }}">
-                    <span class="menu-icon">🏆</span> Daftar Lomba
+                <a class="{{ request()->routeIs('akama.lomba.*') ? 'active' : '' }}" href="{{ route('akama.lomba.index') }}">
+                    <span class="menu-icon">🏆</span> Pengajuan &amp; Lomba
+                    @if ($menuHitung['lomba'] > 0)<span class="nav-count">{{ $menuHitung['lomba'] }}</span>@endif
                 </a>
-                <a class="{{ request()->routeIs('akama.participants.*') ? 'active' : '' }}" href="{{ route('akama.participants.index') }}">
-                    <span class="menu-icon">👥</span> Data Peserta
+                <a class="{{ request()->routeIs('akama.post.*') ? 'active' : '' }}" href="{{ route('akama.post.index') }}">
+                    <span class="menu-icon">📰</span> Post &amp; Moderasi
+                    @if ($menuHitung['post'] > 0)<span class="nav-count">{{ $menuHitung['post'] }}</span>@endif
                 </a>
-                <a class="{{ request()->routeIs('akama.certificates.*') ? 'active' : '' }}" href="{{ route('akama.certificates.index') }}">
-                    <span class="menu-icon">📜</span> Data Sertifikat
+                <a class="{{ request()->routeIs('akama.laporan.*') ? 'active' : '' }}" href="{{ route('akama.laporan.index') }}">
+                    <span class="menu-icon">📑</span> Laporan
                 </a>
-                <a class="{{ request()->routeIs('akama.statistics.*') ? 'active' : '' }}" href="{{ route('akama.statistics.index') }}">
-                    <span class="menu-icon">📊</span> Statistik
+                <a class="{{ request()->routeIs('akama.statistik') ? 'active' : '' }}" href="{{ route('akama.statistik') }}">
+                    <span class="menu-icon">📈</span> Statistik
                 </a>
-            @endif
-            @if (Auth::user()->role === 'pic')
-                <a class="{{ request()->routeIs('pic.competitions.*') ? 'active' : '' }}" href="{{ route('pic.competitions.index') }}">
-                    <span class="menu-icon">🏆</span> Kelola Lomba
+                <a class="{{ request()->routeIs('akama.riwayat.*') ? 'active' : '' }}" href="{{ route('akama.riwayat.index') }}">
+                    <span class="menu-icon">🕘</span> Riwayat Tindakan
                 </a>
-                <a class="{{ request()->routeIs('pic.competitions.create') ? 'active' : '' }}" href="{{ route('pic.competitions.create') }}">
+            @elseif (Auth::user()->role === 'mahasiswa')
+                <a href="{{ route('mahasiswa.lomba') }}"><span class="menu-icon">🏆</span> Lomba Saya</a>
+                <a href="{{ route('mahasiswa.sertifikat') }}"><span class="menu-icon">🎓</span> Sertifikat</a>
+            @else
+                <a class="{{ request()->routeIs('pic.lomba.index', 'pic.lomba.show', 'pic.lomba.edit', 'pic.post.*', 'pic.impor.*') ? 'active' : '' }}" href="{{ route('pic.lomba.index') }}">
+                    <span class="menu-icon">🏆</span> Lomba Saya
+                    @if ($menuHitung['lengkapi'] > 0)<span class="nav-count">{{ $menuHitung['lengkapi'] }}</span>@endif
+                </a>
+                <a class="{{ request()->routeIs('pic.lomba.create') ? 'active' : '' }}" href="{{ route('pic.lomba.create') }}">
                     <span class="menu-icon">📝</span> Ajukan Lomba
                 </a>
-                <a class="{{ request()->routeIs('pic.participants.*') ? 'active' : '' }}" href="{{ route('pic.participants.index') }}">
-                    <span class="menu-icon">👥</span> Peserta
-                </a>
-                <a class="{{ request()->routeIs('pic.certificates.*') ? 'active' : '' }}" href="{{ route('pic.certificates.index') }}">
-                    <span class="menu-icon">📜</span> Sertifikat
-                </a>
             @endif
-            @if (Auth::user()->role === 'mahasiswa')
-                <a class="{{ request()->routeIs('mahasiswa.competitions.*') ? 'active' : '' }}" href="{{ route('mahasiswa.competitions.index') }}">
-                    <span class="menu-icon">🏆</span> Informasi Lomba
-                </a>
-                <a class="{{ request()->routeIs('mahasiswa.registrations.*') ? 'active' : '' }}" href="{{ route('mahasiswa.registrations.index') }}">
-                    <span class="menu-icon">📝</span> Riwayat Lomba
-                </a>
-                <a class="{{ request()->routeIs('mahasiswa.certificates.*') ? 'active' : '' }}" href="{{ route('mahasiswa.certificates.index') }}">
-                    <span class="menu-icon">📜</span> Sertifikat
-                </a>
-            @endif
+            <a href="{{ route('beranda') }}" target="_blank" rel="noopener">
+                <span class="menu-icon">🌐</span> Lihat Halaman Publik
+            </a>
             <a class="{{ request()->routeIs('notifications.*') ? 'active' : '' }}" href="{{ route('notifications.index') }}">
                 <span class="menu-icon">🔔</span> Notifikasi
+                @if ($menuHitung['notifikasi'] > 0)<span class="nav-count">{{ $menuHitung['notifikasi'] }}</span>@endif
             </a>
+            @if (Auth::user()->role === 'akama')
+                <a class="{{ request()->routeIs('akama.pengaturan.*') ? 'active' : '' }}" href="{{ route('akama.pengaturan.index') }}">
+                    <span class="menu-icon">⚙️</span> Pengaturan
+                </a>
+            @endif
             <a class="{{ request()->routeIs('profile.*') ? 'active' : '' }}" href="{{ route('profile.show') }}">
-                <span class="menu-icon">👤</span> {{ Auth::user()->role === 'akama' ? 'Pengaturan' : 'Profil' }}
+                <span class="menu-icon">👤</span> Profil &amp; Kata Sandi
             </a>
         </nav>
 
@@ -145,7 +146,7 @@
                 <img src="{{ asset('picture/logo silomba.png') }}" alt="">
             </span>
             <div class="topbar-brand-text">
-                <strong>SILOMBA</strong>
+                <strong>{{ $namaSitus ?? 'SILOMBA' }}</strong>
                 <span>Sistem Informasi Lomba</span>
             </div>
         </div>
@@ -167,6 +168,15 @@
         @if (session('error'))
             <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
         @endif
+        @if ($errors->any())
+            <div class="alert alert-danger" role="alert">
+                <ul>
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
         @yield('content')
     </main>
 
@@ -177,6 +187,7 @@
 </div>
 
 <script src="{{ asset('assets/js/form.js') }}" defer></script>
+@stack('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', function () {
         const sidebar = document.querySelector('[data-sidebar]');

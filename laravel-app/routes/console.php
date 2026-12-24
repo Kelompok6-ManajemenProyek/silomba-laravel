@@ -1,8 +1,12 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
+use App\Support\Pemeliharaan;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+Artisan::command('lomba:pemeliharaan', function () {
+    $jumlah = Pemeliharaan::jalankan();
+    $this->info("Pengingat terkirim: {$jumlah}. Berkas sementara dibersihkan.");
+})->purpose('Kirim pengingat penandaan selesai ke PIC dan bersihkan berkas impor sementara');
+
+Schedule::command('lomba:pemeliharaan')->dailyAt('06:00');

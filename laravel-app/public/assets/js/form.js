@@ -91,55 +91,41 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     });
 
-    // ---------- BATAS UKURAN FILE ----------
+    // ---------- BATAS UKURAN & TIPE FILE (mendukung banyak file) ----------
     document.querySelectorAll("[data-max-size]").forEach(function (input) {
         input.addEventListener("change", function () {
-            const file = input.files && input.files[0];
-
-            if (!file) return;
-
+            const files = Array.from(input.files || []);
             const maxSizeMB = Number(input.getAttribute("data-max-size"));
             const maxSizeBytes = maxSizeMB * 1024 * 1024;
 
             if (
+                files.length &&
                 Number.isFinite(maxSizeBytes) &&
                 maxSizeBytes > 0 &&
-                file.size > maxSizeBytes
+                files.some(function (file) { return file.size > maxSizeBytes; })
             ) {
-                alert(
-                    "Ukuran file maksimal " + maxSizeMB + " MB."
-                );
-
+                alert("Ukuran tiap file maksimal " + maxSizeMB + " MB.");
                 input.value = "";
             }
         });
     });
 
-    // ---------- BATAS TIPE FILE ----------
     document.querySelectorAll("[data-allowed-types]").forEach(function (input) {
         input.addEventListener("change", function () {
-            const file = input.files && input.files[0];
-
-            if (!file) return;
+            const files = Array.from(input.files || []);
+            if (!files.length) return;
 
             const allowedTypes = input
                 .getAttribute("data-allowed-types")
                 .split(",")
-                .map(function (type) {
-                    return type.trim().toLowerCase();
-                });
+                .map(function (type) { return type.trim().toLowerCase(); });
 
-            const extension = file.name
-                .split(".")
-                .pop()
-                .toLowerCase();
+            const salah = files.some(function (file) {
+                return !allowedTypes.includes(file.name.split(".").pop().toLowerCase());
+            });
 
-            if (!allowedTypes.includes(extension)) {
-                alert(
-                    "Format file tidak didukung. Gunakan: " +
-                    allowedTypes.join(", ")
-                );
-
+            if (salah) {
+                alert("Format file tidak didukung. Gunakan: " + allowedTypes.join(", "));
                 input.value = "";
             }
         });

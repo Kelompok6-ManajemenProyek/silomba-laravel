@@ -3,33 +3,41 @@
 namespace App\Http\Controllers\Account;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notifikasi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class NotificationController extends Controller
 {
     public function index(Request $request): View
     {
-        $notifications = DB::table('notifikasi')
+        $notifikasi = Notifikasi::query()
             ->where('user_id', $request->user()->id)
-            ->orderByDesc('created_at')
-            ->get();
+            ->orderByDesc('id')
+            ->paginate(20);
 
-        return view('account.notifications.index', compact('notifications'));
+        return view('account.notifications', compact('notifikasi'));
     }
 
-    public function markRead(Request $request, int $notificationId): RedirectResponse
+    public function baca(Request $request, Notifikasi $notifikasi): RedirectResponse
     {
-        DB::table('notifikasi')
-            ->where('id', $notificationId)
-            ->where('user_id', $request->user()->id)
-            ->whereNull('dibaca_at')
+        abort_unless($notifikasi->user_id === $request->user()->id, 404);
+        $notifikasi->update(['dibaca_at' => now()]);
+
+        // Membuka tautan notifikasi sekaligus menandainya dibaca.
+        if ($request->boolean('buka') && $notifikasi->tautan) {
+            return redirect($notifikasi->tautan);
+        }
+
+        return back();
+    }
+
+    public function bacaSemua(Request $request): RedirectResponse
+    {
+        Notifikasi::query()->where('user_id', $request->user()->id)->whereNull('dibaca_at')
             ->update(['dibaca_at' => now()]);
 
-        return redirect()
-            ->route('notifications.index')
-            ->with('success', 'Notifikasi diperbarui.');
+        return back()->with('success', 'Semua notifikasi ditandai dibaca.');
     }
 }

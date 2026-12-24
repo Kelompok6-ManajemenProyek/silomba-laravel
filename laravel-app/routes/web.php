@@ -2,106 +2,130 @@
 
 use App\Http\Controllers\Account\NotificationController;
 use App\Http\Controllers\Account\ProfileController;
-use App\Http\Controllers\Akama\CompetitionController as AkamaCompetitionController;
-use App\Http\Controllers\Akama\ReportingController as AkamaReportingController;
-use App\Http\Controllers\Auth\AuthenticatedSessionController;
-use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\Akama\LaporanController;
+use App\Http\Controllers\Akama\LombaController as AkamaLomba;
+use App\Http\Controllers\Akama\PengaturanController;
+use App\Http\Controllers\Akama\PicController as AkamaPic;
+use App\Http\Controllers\Akama\PostController as AkamaPost;
+use App\Http\Controllers\Akama\RiwayatController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\BerkasController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\Mahasiswa\CompetitionController as MahasiswaCompetitionController;
-use App\Http\Controllers\Pic\CertificateController;
-use App\Http\Controllers\Pic\CompetitionController as PicCompetitionController;
-use App\Http\Controllers\Pic\CompetitionSubmissionController;
-use App\Http\Controllers\Pic\ParticipantController;
-use App\Http\Controllers\PosterController;
+use App\Http\Controllers\Pic\ImporController;
+use App\Http\Controllers\Pic\LombaController as PicLomba;
+use App\Http\Controllers\Pic\PostController as PicPost;
+use App\Http\Controllers\Public\LombaController as PublikLomba;
 use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/login');
+/*
+|--------------------------------------------------------------------------
+| Halaman publik (tanpa login) — dipakai mahasiswa untuk melihat informasi lomba
+|--------------------------------------------------------------------------
+*/
+Route::get('/', fn () => auth()->check() ? redirect()->route('dashboard') : view('landing'))->name('landing');
+Route::get('/lomba', [PublikLomba::class, 'index'])->name('beranda');
+Route::get('/lomba/{lomba}', [PublikLomba::class, 'show'])->whereNumber('lomba')->name('lomba.show');
 
+Route::get('/berkas/poster/{lomba}', [BerkasController::class, 'poster'])->whereNumber('lomba')->name('berkas.poster');
+Route::get('/berkas/lampiran/{lampiran}', [BerkasController::class, 'lampiranLomba'])->whereNumber('lampiran')->name('berkas.lampiran');
+Route::get('/berkas/post/{lampiran}', [BerkasController::class, 'lampiranPost'])->whereNumber('lampiran')->name('berkas.post');
+
+/*
+|--------------------------------------------------------------------------
+| Tamu: login dan pendaftaran akun PIC
+|--------------------------------------------------------------------------
+*/
 Route::middleware('guest')->group(function () {
-    Route::get('/login', [AuthenticatedSessionController::class, 'create'])
-        ->name('login');
-    Route::post('/login', [AuthenticatedSessionController::class, 'store'])
-        ->middleware('throttle:5,1')
-        ->name('login.store');
-
-    Route::get('/register', [RegisteredUserController::class, 'create'])
-        ->name('register');
-    Route::post('/register', [RegisteredUserController::class, 'store'])
-        ->name('register.store');
+    Route::get('/daftar-mahasiswa', [\App\Http\Controllers\MahasiswaController::class, 'form'])->name('mahasiswa.daftar');
+    Route::post('/daftar-mahasiswa', [\App\Http\Controllers\MahasiswaController::class, 'daftar'])->middleware('throttle:10,1');
+    Route::get('/login', [LoginController::class, 'create'])->name('login');
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:5,1')->name('login.store');
+    Route::get('/daftar', [RegisterController::class, 'create'])->name('register');
+    Route::post('/daftar', [RegisterController::class, 'store'])->middleware('throttle:10,1')->name('register.store');
 });
 
-Route::middleware('auth')->group(function () {
+/*
+|--------------------------------------------------------------------------
+| Area login (AKAMA dan PIC)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'aktif'])->group(function () {
+    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
-    Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
-    Route::post('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::get('/profile/photo', [ProfileController::class, 'photo'])->name('profile.photo');
-    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
-    Route::post('/notifications/{notificationId}/read', [NotificationController::class, 'markRead'])
-        ->whereNumber('notificationId')
-        ->name('notifications.read');
-    Route::get('/posters/{filename}', [PosterController::class, 'show'])
-        ->where('filename', '[A-Za-z0-9._-]+')
-        ->name('posters.show');
-    Route::get('/certificates/{certificateId}/file', [CertificateController::class, 'file'])
-        ->whereNumber('certificateId')
-        ->name('certificates.file');
 
+    Route::get('/profil', [ProfileController::class, 'show'])->name('profile.show');
+    Route::post('/profil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/profil/foto', [ProfileController::class, 'foto'])->name('profile.photo');
+
+    Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifikasi/baca-semua', [NotificationController::class, 'bacaSemua'])->name('notifications.read_all');
+    Route::post('/notifikasi/{notifikasi}/baca', [NotificationController::class, 'baca'])
+        ->whereNumber('notifikasi')->name('notifications.read');
+
+    Route::middleware('role:mahasiswa')->controller(\App\Http\Controllers\MahasiswaController::class)->group(function () {
+        Route::get('/lomba-saya', 'lomba')->name('mahasiswa.lomba');
+        Route::get('/sertifikat-saya', 'sertifikat')->name('mahasiswa.sertifikat');
+        Route::get('/sertifikat-saya/{id}', 'unduh')->whereNumber('id')->name('mahasiswa.unduh');
+        Route::post('/lomba/{lomba}/simpan', 'simpan')->name('mahasiswa.simpan');
+    });
+    Route::post('/pic/lomba/{lomba}/sertifikat', [\App\Http\Controllers\MahasiswaController::class, 'unggah'])->middleware('role:pic')->name('pic.sertifikat');
+
+    /* ---------------------------- PIC ---------------------------- */
     Route::middleware('role:pic')->prefix('pic')->name('pic.')->group(function () {
-        Route::get('/competitions', [PicCompetitionController::class, 'index'])
-            ->name('competitions.index');
-        Route::get('/competitions/{competitionId}', [PicCompetitionController::class, 'show'])
-            ->whereNumber('competitionId')
-            ->name('competitions.show');
-        Route::get('/competitions/create', [CompetitionSubmissionController::class, 'create'])
-            ->name('competitions.create');
-        Route::post('/competitions', [CompetitionSubmissionController::class, 'store'])
-            ->name('competitions.store');
-        Route::get('/competitions/{competitionId}/complete', [CompetitionSubmissionController::class, 'edit'])
-            ->whereNumber('competitionId')
-            ->name('competitions.complete');
-        Route::post('/competitions/{competitionId}/complete', [CompetitionSubmissionController::class, 'complete'])
-            ->whereNumber('competitionId')
-            ->name('competitions.complete.store');
-        Route::get('/participants', [ParticipantController::class, 'index'])
-            ->name('participants.index');
-        Route::post('/participants/{registrationId}', [ParticipantController::class, 'update'])
-            ->whereNumber('registrationId')
-            ->name('participants.update');
-        Route::get('/certificates', [CertificateController::class, 'index'])
-            ->name('certificates.index');
-        Route::post('/certificates', [CertificateController::class, 'store'])
-            ->name('certificates.store');
+        Route::get('/lomba', [PicLomba::class, 'index'])->name('lomba.index');
+        Route::get('/lomba/ajukan', [PicLomba::class, 'create'])->name('lomba.create');
+        Route::post('/lomba', [PicLomba::class, 'store'])->name('lomba.store');
+        Route::get('/lomba/{lomba}', [PicLomba::class, 'show'])->whereNumber('lomba')->name('lomba.show');
+        Route::get('/lomba/{lomba}/ubah', [PicLomba::class, 'edit'])->whereNumber('lomba')->name('lomba.edit');
+        Route::put('/lomba/{lomba}', [PicLomba::class, 'update'])->whereNumber('lomba')->name('lomba.update');
+        Route::post('/lomba/{lomba}/selesai', [PicLomba::class, 'selesai'])->whereNumber('lomba')->name('lomba.selesai');
+
+        Route::post('/lomba/{lomba}/impor', [ImporController::class, 'unggah'])->whereNumber('lomba')->name('impor.unggah');
+        Route::get('/impor/{token}', [ImporController::class, 'pemetaan'])->where('token', '[A-Za-z0-9]{32}')->name('impor.pemetaan');
+        Route::post('/impor/{token}', [ImporController::class, 'proses'])->where('token', '[A-Za-z0-9]{32}')->name('impor.proses');
+        Route::post('/impor/{token}/batal', [ImporController::class, 'batal'])->where('token', '[A-Za-z0-9]{32}')->name('impor.batal');
+
+        Route::get('/lomba/{lomba}/post/baru', [PicPost::class, 'create'])->whereNumber('lomba')->name('post.create');
+        Route::post('/lomba/{lomba}/post', [PicPost::class, 'store'])->whereNumber('lomba')->name('post.store');
+        Route::get('/post/{post}/ubah', [PicPost::class, 'edit'])->whereNumber('post')->name('post.edit');
+        Route::put('/post/{post}', [PicPost::class, 'update'])->whereNumber('post')->name('post.update');
+        Route::delete('/post/{post}', [PicPost::class, 'destroy'])->whereNumber('post')->name('post.destroy');
+        Route::post('/post/{post}/tinjau', [PicPost::class, 'tinjau'])->whereNumber('post')->name('post.tinjau');
     });
-    Route::middleware('role:mahasiswa')->prefix('mahasiswa')->name('mahasiswa.')->group(function () {
-        Route::get('/competitions', [MahasiswaCompetitionController::class, 'index'])
-            ->name('competitions.index');
-        Route::get('/competitions/{competitionId}', [MahasiswaCompetitionController::class, 'show'])
-            ->whereNumber('competitionId')
-            ->name('competitions.show');
-        Route::get('/competitions/{competitionId}/register', [MahasiswaCompetitionController::class, 'registerForm'])
-            ->whereNumber('competitionId')
-            ->name('competitions.register');
-        Route::post('/competitions/{competitionId}/register', [MahasiswaCompetitionController::class, 'register'])
-            ->whereNumber('competitionId')
-            ->name('competitions.register.store');
-        Route::get('/registrations', [MahasiswaCompetitionController::class, 'registrations'])
-            ->name('registrations.index');
-        Route::get('/certificates', [MahasiswaCompetitionController::class, 'certificates'])
-            ->name('certificates.index');
-    });
+
+    /* --------------------------- AKAMA --------------------------- */
     Route::middleware('role:akama')->prefix('akama')->name('akama.')->group(function () {
-        Route::get('/competitions', [AkamaCompetitionController::class, 'index'])
-            ->name('competitions.index');
-        Route::post('/competitions/{competitionId}/actions', [AkamaCompetitionController::class, 'act'])
-            ->whereNumber('competitionId')
-            ->name('competitions.act');
-        Route::get('/participants', [AkamaReportingController::class, 'participants'])
-            ->name('participants.index');
-        Route::get('/certificates', [AkamaReportingController::class, 'certificates'])
-            ->name('certificates.index');
-        Route::get('/statistics', [AkamaReportingController::class, 'statistics'])
-            ->name('statistics.index');
+        Route::get('/pic', [AkamaPic::class, 'index'])->name('pic.index');
+        Route::post('/pic/{user}/setujui', [AkamaPic::class, 'setujui'])->whereNumber('user')->name('pic.setujui');
+        Route::post('/pic/{user}/tolak', [AkamaPic::class, 'tolak'])->whereNumber('user')->name('pic.tolak');
+        Route::post('/pic/{user}/nonaktifkan', [AkamaPic::class, 'nonaktifkan'])->whereNumber('user')->name('pic.nonaktifkan');
+        Route::post('/pic/{user}/aktifkan', [AkamaPic::class, 'aktifkan'])->whereNumber('user')->name('pic.aktifkan');
+
+        Route::get('/lomba', [AkamaLomba::class, 'index'])->name('lomba.index');
+        Route::get('/lomba/{lomba}', [AkamaLomba::class, 'show'])->whereNumber('lomba')->name('lomba.show');
+        Route::get('/lomba/{lomba}/ubah', [AkamaLomba::class, 'edit'])->whereNumber('lomba')->name('lomba.edit');
+        Route::put('/lomba/{lomba}', [AkamaLomba::class, 'update'])->whereNumber('lomba')->name('lomba.update');
+        Route::post('/lomba/{lomba}/setujui', [AkamaLomba::class, 'setujui'])->whereNumber('lomba')->name('lomba.setujui');
+        Route::post('/lomba/{lomba}/tolak', [AkamaLomba::class, 'tolak'])->whereNumber('lomba')->name('lomba.tolak');
+        Route::post('/lomba/{lomba}/publikasi', [AkamaLomba::class, 'publikasi'])->whereNumber('lomba')->name('lomba.publikasi');
+        Route::post('/lomba/{lomba}/buka-kembali', [AkamaLomba::class, 'bukaKembali'])->whereNumber('lomba')->name('lomba.buka_kembali');
+        Route::post('/lomba/{lomba}/sembunyikan', [AkamaLomba::class, 'sembunyikan'])->whereNumber('lomba')->name('lomba.sembunyikan');
+        Route::post('/lomba/{lomba}/pulihkan', [AkamaLomba::class, 'pulihkan'])->whereNumber('lomba')->name('lomba.pulihkan');
+        Route::post('/lomba/{lomba}/pindah-pemilik', [AkamaLomba::class, 'pindahPemilik'])->whereNumber('lomba')->name('lomba.pindah');
+        Route::delete('/lomba/{lomba}', [AkamaLomba::class, 'destroy'])->whereNumber('lomba')->name('lomba.destroy');
+
+        Route::get('/post', [AkamaPost::class, 'index'])->name('post.index');
+        Route::post('/post/{post}/sembunyikan', [AkamaPost::class, 'sembunyikan'])->whereNumber('post')->name('post.sembunyikan');
+        Route::post('/post/{post}/pulihkan', [AkamaPost::class, 'pulihkan'])->whereNumber('post')->name('post.pulihkan');
+        Route::post('/post/{post}/tolak-tinjau', [AkamaPost::class, 'tolakTinjau'])->whereNumber('post')->name('post.tolak_tinjau');
+
+        Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
+        Route::get('/laporan/rekap.pdf', [LaporanController::class, 'rekap'])->name('laporan.rekap');
+        Route::get('/laporan/lomba/{lomba}.pdf', [LaporanController::class, 'lomba'])->whereNumber('lomba')->name('laporan.lomba');
+        Route::get('/statistik', [LaporanController::class, 'statistik'])->name('statistik');
+        Route::get('/riwayat', [RiwayatController::class, 'index'])->name('riwayat.index');
+        Route::get('/pengaturan', [PengaturanController::class, 'index'])->name('pengaturan.index');
+        Route::post('/pengaturan', [PengaturanController::class, 'update'])->name('pengaturan.update');
     });
-    Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
-        ->name('logout');
 });

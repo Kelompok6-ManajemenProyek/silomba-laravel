@@ -911,3 +911,11 @@ select.auth-input {
     }
 
 }
+
+/* TEXTAREA pada formulir pendaftaran PIC */
+textarea.auth-input {
+    height: auto;
+    min-height: 84px;
+    resize: vertical;
+    line-height: 1.5;
+}
