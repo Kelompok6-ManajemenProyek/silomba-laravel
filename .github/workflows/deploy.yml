@@ -1,3 +1,4 @@
+
 name: Deploy SiLomba to InfinityFree
 
 on:
@@ -6,6 +7,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -42,11 +44,16 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          port: ${{ secrets.FTP_PORT }}
+          port: 21
+          protocol: ftp
+          timeout: 180000
+          security: loose
           server-dir: /htdocs/
           local-dir: ./laravel-app/
           exclude: |
             **/.env
+            **/.git*
+            **/.git*/**
             **/storage/app/private/**
             **/storage/framework/cache/**
             **/storage/framework/sessions/**
