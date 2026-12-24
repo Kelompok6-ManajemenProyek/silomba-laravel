@@ -1,12 +1,14 @@
 
-name: Build and Upload SiLomba ZIP
+name: Deploy SiLomba Laravel to InfinityFree
 
 on:
   workflow_dispatch:
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,21 +34,7 @@ jobs:
           npm install --no-audit --no-fund
           npm run build
 
-      - name: Create deployment ZIP
-        run: |
-          cd laravel-app
-          zip -r ../silomba-deploy.zip . \
-            -x ".env" \
-            -x ".git/*" \
-            -x "node_modules/*" \
-            -x "tests/*" \
-            -x "storage/app/private/*" \
-            -x "storage/framework/cache/*" \
-            -x "storage/framework/sessions/*" \
-            -x "storage/framework/views/*" \
-            -x "storage/logs/*"
-
-      - name: Upload ZIP to InfinityFree
+      - name: Deploy Laravel to staging via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -56,8 +44,18 @@ jobs:
           protocol: ftp
           security: loose
           timeout: 300000
-          server-dir: /htdocs/
-          local-dir: ./
+          server-dir: /htdocs/staging/
+          local-dir: ./laravel-app/
+          state-name: .ftp-deploy-sync-state.json
+          dry-run: false
           exclude: |
-            *
-            !silomba-deploy.zip
+            **/.env
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            **/tests/**
+            **/storage/app/private/**
+            **/storage/framework/cache/**
+            **/storage/framework/sessions/**
+            **/storage/framework/views/**
+            **/storage/logs/**
