@@ -7,7 +7,7 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
@@ -21,7 +21,7 @@ jobs:
 
       - name: Install Composer dependencies
         working-directory: laravel-app
-        run: composer install --no-dev --optimize-autoloader --no-interaction
+        run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -36,7 +36,11 @@ jobs:
 
       - name: Prepare InfinityFree routing
         run: |
-          printf '%s\n' 'RewriteEngine On' 'RewriteRule ^storage/(.*)$ /storage/app/public/$1 [END]' 'RewriteRule (.*) /public/$1 [L]' > laravel-app/.htaccess
+          printf '%s\n' \
+            'RewriteEngine On' \
+            'RewriteRule ^storage/(.*)$ /storage/app/public/$1 [END]' \
+            'RewriteRule (.*) /public/$1 [L]' \
+            > laravel-app/.htaccess
 
       - name: Deploy with FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
@@ -46,12 +50,12 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           port: 21
           protocol: ftp
-          timeout: 180000
+          timeout: 300000
           security: loose
           server-dir: /htdocs/
           local-dir: ./laravel-app/
           state-name: .ftp-deploy-sync-state.json
-          dry-run: true
+          dry-run: false
           exclude: |
             **/.env
             **/.git*
@@ -62,3 +66,6 @@ jobs:
             **/storage/framework/views/**
             **/storage/logs/**
             **/node_modules/**
+            **/tests/**
+            **/phpunit.xml
+            **/README.md
