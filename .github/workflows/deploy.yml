@@ -1,14 +1,12 @@
 
-name: Deploy SiLomba to InfinityFree
+name: Build and Upload SiLomba ZIP
 
 on:
   workflow_dispatch:
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,18 +29,24 @@ jobs:
       - name: Build frontend
         working-directory: laravel-app
         run: |
-          npm install
+          npm ci
           npm run build
 
-      - name: Prepare InfinityFree routing
+      - name: Create deployment ZIP
         run: |
-          printf '%s\n' \
-            'RewriteEngine On' \
-            'RewriteRule ^storage/(.*)$ /storage/app/public/$1 [END]' \
-            'RewriteRule (.*) /public/$1 [L]' \
-            > laravel-app/.htaccess
+          cd laravel-app
+          zip -r ../silomba-deploy.zip . \
+            -x ".env" \
+            -x ".git/*" \
+            -x "node_modules/*" \
+            -x "tests/*" \
+            -x "storage/app/private/*" \
+            -x "storage/framework/cache/*" \
+            -x "storage/framework/sessions/*" \
+            -x "storage/framework/views/*" \
+            -x "storage/logs/*"
 
-      - name: Deploy with FTP
+      - name: Upload ZIP to InfinityFree
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -50,22 +54,10 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           port: 21
           protocol: ftp
-          timeout: 300000
           security: loose
+          timeout: 300000
           server-dir: /htdocs/
-          local-dir: ./laravel-app/
-          state-name: .ftp-deploy-sync-state.json
-          dry-run: false
+          local-dir: ./
           exclude: |
-            **/.env
-            **/.git*
-            **/.git*/**
-            **/storage/app/private/**
-            **/storage/framework/cache/**
-            **/storage/framework/sessions/**
-            **/storage/framework/views/**
-            **/storage/logs/**
-            **/node_modules/**
-            **/tests/**
-            **/phpunit.xml
-            **/README.md
+            *
+            !silomba-deploy.zip
