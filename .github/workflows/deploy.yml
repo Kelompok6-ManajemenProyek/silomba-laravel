@@ -1,0 +1,55 @@
+name: Deploy SiLomba to InfinityFree
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, zip, fileinfo
+
+      - name: Install Composer dependencies
+        working-directory: laravel-app
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build frontend
+        working-directory: laravel-app
+        run: |
+          npm install
+          npm run build
+
+      - name: Prepare InfinityFree routing
+        run: |
+          printf '%s\n' 'RewriteEngine On' 'RewriteRule ^storage/(.*)$ /storage/app/public/$1 [END]' 'RewriteRule (.*) /public/$1 [L]' > laravel-app/.htaccess
+
+      - name: Deploy with FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          port: ${{ secrets.FTP_PORT }}
+          server-dir: /htdocs/
+          local-dir: ./laravel-app/
+          exclude: |
+            **/.env
+            **/storage/app/private/**
+            **/storage/framework/cache/**
+            **/storage/framework/sessions/**
+            **/storage/framework/views/**
+            **/storage/logs/**
+            **/node_modules/**
