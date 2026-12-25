@@ -31,6 +31,14 @@ jobs:
         working-directory: laravel-app
         run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
 
+      - name: Clear Laravel cached configuration
+        working-directory: laravel-app
+        run: |
+          php artisan config:clear
+          php artisan route:clear
+          php artisan view:clear
+          php artisan cache:clear
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -45,15 +53,18 @@ jobs:
       - name: Prepare Laravel runtime directories
         working-directory: laravel-app
         run: |
-          mkdir -p storage/logs
+          mkdir -p storage/app/private
           mkdir -p storage/framework/cache/data
           mkdir -p storage/framework/sessions
           mkdir -p storage/framework/views
+          mkdir -p storage/logs
           mkdir -p bootstrap/cache
-          touch storage/logs/.keep
+
+          touch storage/app/private/.keep
           touch storage/framework/cache/data/.keep
           touch storage/framework/sessions/.keep
           touch storage/framework/views/.keep
+          touch storage/logs/.keep
           touch bootstrap/cache/.keep
 
       - name: Deploy Laravel to staging via FTP
@@ -76,7 +87,6 @@ jobs:
             **/.git*/**
             **/node_modules/**
             **/tests/**
-            **/storage/app/private/**
 
       - name: Save FTP deployment state
         if: success()
