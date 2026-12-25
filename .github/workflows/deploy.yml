@@ -1,3 +1,4 @@
+
 name: Deploy SiLomba Laravel to InfinityFree
 
 on:
@@ -41,6 +42,20 @@ jobs:
           npm install --no-audit --no-fund
           npm run build
 
+      - name: Prepare Laravel runtime directories
+        working-directory: laravel-app
+        run: |
+          mkdir -p storage/logs
+          mkdir -p storage/framework/cache/data
+          mkdir -p storage/framework/sessions
+          mkdir -p storage/framework/views
+          mkdir -p bootstrap/cache
+          touch storage/logs/.keep
+          touch storage/framework/cache/data/.keep
+          touch storage/framework/sessions/.keep
+          touch storage/framework/views/.keep
+          touch bootstrap/cache/.keep
+
       - name: Deploy Laravel to staging via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -62,10 +77,6 @@ jobs:
             **/node_modules/**
             **/tests/**
             **/storage/app/private/**
-            **/storage/framework/cache/**
-            **/storage/framework/sessions/**
-            **/storage/framework/views/**
-            **/storage/logs/**
 
       - name: Save FTP deployment state
         if: success()
