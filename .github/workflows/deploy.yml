@@ -1,3 +1,4 @@
+
 name: Deploy SiLomba Laravel to InfinityFree
 
 on:
@@ -59,7 +60,7 @@ jobs:
           touch storage/logs/.keep
           touch bootstrap/cache/.keep
 
-      - name: Deploy Laravel to root via FTP (DRY RUN)
+      - name: Deploy Laravel to InfinityFree
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -72,7 +73,8 @@ jobs:
           server-dir: /htdocs/
           local-dir: ./laravel-app/
           state-name: laravel-root-state.json
-          dry-run: true
+          dry-run: false
+          dangerous-clean-slate: false
           exclude: |
             **/.env
             **/.git*
@@ -83,10 +85,3 @@ jobs:
             **/.ftp-deploy-sync-state.json
             **/public/.htaccess
             **/.htaccess
-
-      - name: Save FTP deployment state
-        if: success()
-        uses: actions/cache/save@v4
-        with:
-          path: laravel-root-state.json
-          key: silomba-root-state-${{ github.run_id }}
