@@ -34,10 +34,15 @@ jobs:
       - name: Clear Laravel cached configuration
         working-directory: laravel-app
         run: |
-          php artisan config:clear
-          php artisan route:clear
-          php artisan view:clear
-          php artisan cache:clear
+      - name: Clear Laravel cached files
+        working-directory: laravel-app
+        run: |
+          rm -f bootstrap/cache/config.php
+          rm -f bootstrap/cache/routes-*.php
+          rm -f bootstrap/cache/events.php
+          rm -f bootstrap/cache/services.php
+          rm -f bootstrap/cache/packages.php
+          rm -f bootstrap/cache/*.phpr
 
       - name: Setup Node
         uses: actions/setup-node@v4
