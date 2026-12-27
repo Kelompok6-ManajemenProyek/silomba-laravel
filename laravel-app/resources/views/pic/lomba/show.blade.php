@@ -62,66 +62,13 @@
         <section class="card">
             <div class="card-header">
                 <div>
-                    <h2 class="card-title">Data Pendaftar</h2>
-                    <p class="card-description">Pendaftaran berlangsung di Google Form Anda. Unggah ekspor spreadsheet-nya (CSV/Excel) untuk memproses data di sini.</p>
-                </div>
-            </div>
-
-            <div class="stats-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-                <article class="stat-card">
-                    <div class="stat-top"><span class="stat-label">Peserta Lolos</span><span class="stat-icon">👥</span></div>
-                    <div class="stat-value">{{ \Illuminate\Support\Facades\DB::table('peserta')->where('lomba_id', $lomba->id)->count() }}</div>
-                </article>
-                <article class="stat-card">
-                    <div class="stat-top"><span class="stat-label">Pengumuman Hasil</span><span class="stat-icon">📢</span></div>
-                    <div class="stat-value" style="font-size:18px">
-                        @if ($kondisiPengumuman === 'tersedia') Sudah terbit
-                        @elseif ($kondisiPengumuman === 'menunggu') {{ \App\Support\Format::tgl($lomba->tanggal_pengumuman) }}
-                        @elseif ($kondisiPengumuman === 'terlambat') <span class="text-danger">Terlambat</span>
-                        @else Tidak dijadwalkan @endif
-                    </div>
-                    <div class="stat-note">
-                        @if ($kondisiPengumuman === 'terlambat') Jadwal {{ \App\Support\Format::tgl($lomba->tanggal_pengumuman) }} sudah lewat — terbitkan post Hasil Seleksi.
-                        @elseif ($kondisiPengumuman === 'menunggu') Terbitkan post Hasil Seleksi pada tanggal ini.
-                        @elseif ($kondisiPengumuman === 'tersedia') Post Hasil Seleksi sudah tampil di halaman lomba.
-                        @else Isi tanggal lewat “Ubah Halaman Lomba” bila ada seleksi. @endif
-                    </div>
-                </article>
-            </div>
-
-            <div class="grid-2" style="margin-top:20px;align-items:start">
-                <form class="stack" method="POST" action="{{ route('pic.impor.unggah', $lomba) }}" enctype="multipart/form-data" data-validate>
-                    @csrf
-                    <h3 class="card-title" style="font-size:14px">Unggah File CSV / Excel</h3>
-                    <div class="form-group">
-                        <label class="form-label" for="tujuan">Untuk apa file ini?</label>
-                        <select class="form-control" id="tujuan" name="tujuan" required>
-                                                        <option value="hasil_seleksi">Peserta yang lolos (nama, NIM/email, keterangan)</option>
-                            <option value="pemenang">File pemenang → buat post Pemenang</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <input type="file" class="form-control" name="berkas" accept=".csv,.txt,.xlsx" data-max-size="5" data-allowed-types="csv,txt,xlsx" required>
-                        <small class="form-help">Baris pertama harus judul kolom. Maks. 5 MB / 5.000 baris. Di Google Sheets: File → Download → CSV atau Excel.</small>
-                    </div>
-                    <button class="btn btn-primary" type="submit">Lanjut: Pilih Kolom</button>
-                    <div class="callout small">Untuk peserta lolos, NIM atau email disimpan untuk mencocokkan akun mahasiswa. Unggahan baru mengganti daftar lama. Lomba tanpa seleksi: unggah semua pendaftar.</div>
-                </form>
-
-                
-            </div>
-        </section>
-
-        <section class="card">
-            <div class="card-header">
-                <div>
                     <h2 class="card-title">Linimasa Post</h2>
                     <p class="card-description">Tiap post tampil langsung di halaman lomba. Informasi lama tidak hilang; tambahkan post baru untuk tiap perkembangan.</p>
                 </div>
             </div>
             <div class="row-actions" style="margin-bottom:18px">
-                @foreach (\App\Models\LombaPost::JENIS as $kunci => $label)
-                    <a class="btn btn-sm {{ $kunci === 'pengumuman' ? 'btn-primary' : 'btn-outline' }}" href="{{ route('pic.post.create', ['lomba' => $lomba, 'jenis' => $kunci]) }}">+ {{ $label }}</a>
+                @foreach (['hasil_seleksi' => 'Hasil Seleksi', 'pemenang' => 'Pemenang', 'sertifikat' => 'Sertifikat', 'lainnya' => 'Lainnya'] as $kunci => $label)
+                    <a class="btn btn-sm {{ $kunci === 'hasil_seleksi' ? 'btn-primary' : 'btn-outline' }}" href="{{ route('pic.post.create', ['lomba' => $lomba, 'jenis' => $kunci]) }}">+ {{ $label }}</a>
                 @endforeach
             </div>
 
@@ -169,7 +116,7 @@
                     @endunless
                 </article>
             @empty
-                <div class="empty-state"><div class="empty-icon">📰</div><p>Belum ada post. Mulai dengan pengumuman pertama Anda.</p></div>
+                <div class="empty-state"><div class="empty-icon">📰</div><p>Belum ada post. Pilih salah satu tombol di atas.</p></div>
             @endforelse
         </section>
 
@@ -193,13 +140,4 @@
         </section>
     @endif
 @include('partials.peserta')
-@if (in_array($lomba->status, ['dipublikasikan', 'selesai']))
-<div class="card" style="margin-top:16px"><h3 class="card-title">Unggah Sertifikat (PDF atau ZIP)</h3>
-    <p class="small text-muted">Nama tiap file = NIM atau email peserta, mis. 12345.pdf. Maks. 10 MB per file yang dipilih.</p>
-    <form method="POST" action="{{ route('pic.sertifikat', $lomba) }}" enctype="multipart/form-data">@csrf
-        <label class="form-label" for="jenis_sertifikat">Jenis sertifikat</label>
-        <select class="form-control" id="jenis_sertifikat" name="jenis_sertifikat" style="margin-bottom:10px"><option value="peserta">Peserta</option><option value="pemenang">Pemenang</option></select>
-        <input type="file" name="berkas[]" accept=".pdf,.zip" multiple required> <button class="btn btn-primary btn-sm">Unggah</button></form>
-</div>
-@endif
 @endsection

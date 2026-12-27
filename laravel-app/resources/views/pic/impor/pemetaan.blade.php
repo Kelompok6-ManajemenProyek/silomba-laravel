@@ -96,7 +96,7 @@
             </div>
 
             <div class="form-actions">
-                <button class="btn btn-primary" type="submit" name="aksi" value="buat_post">{{ $sesi['tujuan'] === 'hasil_seleksi' ? 'Simpan Peserta Lolos' : 'Buat Draf Post' }}</button>
+                <button class="btn btn-primary" type="submit" name="aksi" value="buat_post">{{ $sesi['tujuan'] === 'hasil_seleksi' ? 'Lanjut' : 'Lanjut' }}</button>
                 <button class="btn btn-outline" type="submit" form="batal-impor">Batal</button>
             </div>
         </form>
