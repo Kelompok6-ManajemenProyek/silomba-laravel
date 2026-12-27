@@ -48,13 +48,34 @@ class PostController extends Controller
             $draft = [];
         }
 
+        $jenis = $request->old('jenis', $request->query('jenis', $draft['jenis'] ?? 'lainnya'));
+        if (! $draft && ! $request->old('jenis')) {
+            $request->session()->forget('draft_peserta.'.$lomba->id);
+        }
+        if (! $draft && ! $request->old('jenis') && ! $request->boolean('manual') && in_array($jenis, ['hasil_seleksi', 'pemenang', 'sertifikat'], true)) {
+            return view('pic.post.unggah', compact('lomba', 'jenis'));
+        }
+
         return view('pic.post.form', [
             'lomba' => $lomba,
             'post' => null,
             'draft' => $draft,
-            'jenisList' => array_diff_key(LombaPost::JENIS, ['hasil_seleksi' => 0]),
-            'jenisAwal' => $request->query('jenis', $draft['jenis'] ?? 'pengumuman'),
+            'jenisList' => array_intersect_key(LombaPost::JENIS, [$jenis => 0]) ?: ['lainnya' => 'Lainnya'],
+            'jenisAwal' => $jenis,
         ]);
+    }
+
+        /** Peserta lolos dari CSV: menggantikan daftar dan post lama, lalu memberi tahu mahasiswa. */
+    private function simpanPeserta(Lomba $lomba, LombaPost $post, array $peserta): void
+    {
+        DB::transaction(function () use ($lomba, $post, $peserta) {
+            DB::table('peserta')->where('lomba_id', $lomba->id)->delete();
+            foreach (array_chunk($peserta, 500) as $bagian) {
+                DB::table('peserta')->insert($bagian);
+            }
+            $lomba->posts()->where('jenis', 'hasil_seleksi')->where('id', '!=', $post->id)->get()->each->delete();
+        });
+        Notifier::keMahasiswa(array_merge(array_column($peserta, 'nim'), array_column($peserta, 'email')), 'Kamu lolos sebagai peserta', 'Namamu masuk daftar peserta lolos "'.$lomba->judul.'".', route('mahasiswa.lomba', [], false));
     }
 
     public function store(Request $request, Lomba $lomba): RedirectResponse
@@ -76,6 +97,10 @@ class PostController extends Controller
 
             return $post;
         });
+
+                if ($post->jenis === 'hasil_seleksi' && ($peserta = $request->session()->pull('draft_peserta.'.$lomba->id))) {
+            $this->simpanPeserta($lomba, $post, $peserta);
+        }
 
         Riwayat::catat('post.buat', $post, 'Post "'.$post->judul.'" ('.$post->jenisLabel().') pada lomba "'.$lomba->judul.'".');
         if (in_array($post->jenis, ['hasil_seleksi', 'pemenang'], true)) {
@@ -176,7 +201,12 @@ class PostController extends Controller
             'daftar' => ['nullable', 'string', 'max:300000'],
             'tautan' => ['nullable', 'string', 'max:5000'],
             'lampiran' => ['nullable', 'array', 'max:20'],
-            'lampiran.*' => ['file', 'mimes:pdf,zip', 'max:10240'],
+            'lampiran.*' => ['file', in_array($request->input('jenis'), ['hasil_seleksi', 'pemenang'], true) ? 'mimes:pdf' : 'mimes:pdf,zip', 'max:10240'],
+            'sertifikat' => ['nullable', 'array', 'max:2'],
+            'sertifikat.*' => ['array', 'max:20'],
+            'sertifikat.*.*' => ['file', 'mimes:pdf,zip', 'max:10240'],
+            'jenis_sert.0' => ['nullable', 'required_with:sertifikat.0', Rule::in(['peserta', 'pemenang'])],
+            'jenis_sert.1' => ['nullable', 'required_with:sertifikat.1', 'different:jenis_sert.0', Rule::in(['peserta', 'pemenang'])],
             'pernyataan_publik' => ['nullable', 'boolean'],
         ], [
             'lampiran.max' => 'Maksimal 20 file per unggahan. Untuk sertifikat yang banyak, gunakan satu file ZIP atau satu link folder.',
@@ -247,11 +277,31 @@ class PostController extends Controller
 
     private function simpanLampiran(Request $request, LombaPost $post, array $links): void
     {
-        // File sertifikat dibagikan ke pemiliknya, bukan dipasang sebagai lampiran publik.
+                // File sertifikat dibagikan ke pemiliknya, bukan dipasang sebagai lampiran publik.
         $bagikan = $post->jenis === 'sertifikat' && $request->hasFile('lampiran');
+        $kirim = [];
         if ($bagikan) {
-            [$masuk, $asing] = \App\Http\Controllers\MahasiswaController::bagikan($post->lomba, $request->file('lampiran'), $request->input('jenis_sertifikat') === 'pemenang' ? 'pemenang' : 'peserta');
-            session()->flash($asing ? 'error' : 'success', \App\Http\Controllers\MahasiswaController::ringkasan($masuk, $asing));
+            $kirim[$request->input('jenis_sertifikat') === 'pemenang' ? 'pemenang' : 'peserta'] = $request->file('lampiran');
+        } elseif ($post->jenis === 'pemenang') {
+            foreach ((array) $request->file('sertifikat', []) as $i => $files) {
+                $kirim[$request->input("jenis_sert.$i")] = $files;
+            }
+        }
+        $masuk = 0;
+        $asing = [];
+        $pesan = '';
+        foreach ($kirim as $jenis => $files) {
+            if (\App\Http\Controllers\MahasiswaController::sudahAda($post->lomba, $jenis)) {
+                $pesan .= " Sertifikat $jenis sudah diunggah, file baru tidak dipakai.";
+
+                continue;
+            }
+            [$m, $a] = \App\Http\Controllers\MahasiswaController::bagikan($post->lomba, $files, $jenis);
+            $masuk += $m;
+            $asing = array_merge($asing, $a);
+        }
+        if ($kirim) {
+            session()->flash($asing || $pesan ? 'error' : 'success', \App\Http\Controllers\MahasiswaController::ringkasan($masuk, $asing).$pesan);
         }
         foreach ($bagikan ? [] : (array) $request->file('lampiran', []) as $file) {
             $simpan = Berkas::simpan($file, 'lomba/post');

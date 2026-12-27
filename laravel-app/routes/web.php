@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Route;
 | Halaman publik (tanpa login) — dipakai mahasiswa untuk melihat informasi lomba
 |--------------------------------------------------------------------------
 */
-Route::get('/', fn () => auth()->check() ? redirect()->route('dashboard') : view('landing'))->name('landing');
+Route::get('/', fn () => \Illuminate\Support\Facades\Auth::check() ? redirect()->route('dashboard') : view('landing'))->name('landing');
 Route::get('/lomba', [PublikLomba::class, 'index'])->name('beranda');
 Route::get('/lomba/{lomba}', [PublikLomba::class, 'show'])->whereNumber('lomba')->name('lomba.show');
 
@@ -70,6 +70,7 @@ Route::middleware(['auth', 'aktif'])->group(function () {
         Route::post('/lomba/{lomba}/simpan', 'simpan')->name('mahasiswa.simpan');
     });
     Route::post('/pic/lomba/{lomba}/sertifikat', [\App\Http\Controllers\MahasiswaController::class, 'unggah'])->middleware('role:pic')->name('pic.sertifikat');
+    Route::delete('/pic/lomba/{lomba}/sertifikat/{jenis}', [\App\Http\Controllers\MahasiswaController::class, 'hapusSertifikat'])->whereIn('jenis', ['peserta', 'pemenang'])->middleware('role:pic')->name('pic.sertifikat.hapus');
 
     /* ---------------------------- PIC ---------------------------- */
     Route::middleware('role:pic')->prefix('pic')->name('pic.')->group(function () {

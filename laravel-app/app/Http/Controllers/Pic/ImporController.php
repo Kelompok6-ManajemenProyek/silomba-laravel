@@ -204,8 +204,9 @@ class ImporController extends Controller
             Riwayat::catat('lomba.unggah_peserta', $lomba, count($peserta).' peserta lolos diunggah untuk "'.$lomba->judul.'".');
             $tanpa = count(array_filter($peserta, fn ($p) => ! $p['nim'] && ! $p['email']));
 
-            return redirect()->route('pic.lomba.show', $lomba)->with($tanpa ? 'error' : 'success', count($peserta).' peserta lolos tersimpan'.$catatan.'.'
-                .($tanpa ? " {$tanpa} peserta tanpa NIM/email, sehingga tidak muncul di akun mahasiswa." : ''));
+                        return redirect()->route('pic.post.edit', $lomba->posts()->where('jenis', 'hasil_seleksi')->latest('id')->first())
+                        ->with($tanpa ? 'error' : 'success', count($peserta).' peserta lolos tersimpan'.$catatan.'. Tambahkan keterangan atau lampiran bila perlu, lalu Simpan Perubahan.'
+                        .($tanpa ? " {$tanpa} peserta tanpa NIM/email, sehingga tidak muncul di akun mahasiswa." : ''));
         }
 
         $request->session()->put('draft_post', [

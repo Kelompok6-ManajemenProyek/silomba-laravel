@@ -62,7 +62,10 @@ class MahasiswaController extends Controller
         $s = DB::table('sertifikat')->where('id', $id)->whereIn('kunci', $this->kunci($request->user()))->first();
         abort_unless($s && Lomba::whereKey($s->lomba_id)->where('disembunyikan', false)->exists(), 404);
 
-        return Storage::disk('local')->download($s->path, 'sertifikat-'.$s->jenis.'-'.$s->kunci.'.pdf');
+        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
+        $disk = Storage::disk('local');
+
+        return $disk->download($s->path, 'sertifikat-'.$s->jenis.'-'.$s->kunci.'.pdf');
     }
 
     public function simpan(Request $request, Lomba $lomba)
@@ -76,15 +79,58 @@ class MahasiswaController extends Controller
         return back();
     }
 
-    /** PIC mengunggah ZIP atau PDF; nama file = NIM atau email */
+       /** PIC mengunggah ZIP atau PDF; nama file = NIM atau email */
     public function unggah(Request $request, Lomba $lomba)
     {
         abort_unless($lomba->pic_id === $request->user()->id && in_array($lomba->status, ['dipublikasikan', 'selesai'], true), 404);
-        $request->validate(['berkas' => ['required', 'array', 'max:20'], 'berkas.*' => ['file', 'mimes:pdf,zip', 'max:10240'], 'jenis_sertifikat' => ['required', Rule::in(['peserta', 'pemenang'])]]);
-        [$masuk, $asing] = self::bagikan($lomba, $request->file('berkas'), $request->input('jenis_sertifikat'));
+        $request->validate([
+            'jenis' => ['required', 'array', 'max:2'],
+            'jenis.*' => ['required', 'distinct', Rule::in(['peserta', 'pemenang'])],
+            'berkas' => ['required', 'array'],
+            'berkas.*' => ['array', 'max:20'],
+            'berkas.*.*' => ['file', 'mimes:pdf,zip', 'max:10240'],
+        ], ['jenis.*.distinct' => 'Jenis sertifikat di kedua kotak tidak boleh sama.']);
 
-        return back()->with($asing ? 'error' : 'success', self::ringkasan($masuk, $asing));
+
+                foreach ($request->input('jenis') as $jenis) {
+            if (self::sudahAda($lomba, $jenis)) {
+                return back()->with('error', "Sertifikat $jenis sudah diunggah. Hapus dulu untuk mengunggah ulang.");
+            }
+        }
+        
+        $masuk = 0;
+        $asing = [];
+        foreach ($request->input('jenis') as $i => $jenis) {
+            [$m, $a] = self::bagikan($lomba, $request->file("berkas.$i", []), $jenis);
+            $masuk += $m;
+            $asing = array_merge($asing, $a);
+        }
+        if ($masuk) {
+            $lomba->posts()->firstOrCreate(['jenis' => 'sertifikat'], ['judul' => 'Sertifikat tersedia', 'dibuat_oleh' => $request->user()->id]);
+        }
+
+        return redirect()->route('pic.lomba.show', $lomba)->with($asing ? 'error' : 'success', self::ringkasan($masuk, $asing));
     }
+
+        public static function sudahAda(Lomba $lomba, string $jenis): bool
+    {
+        return DB::table('sertifikat')->where('lomba_id', $lomba->id)->where('jenis', $jenis)->exists();
+    }
+
+    /** Menghapus sertifikat satu jenis agar PIC bisa mengunggah ulang. */
+    public function hapusSertifikat(Request $request, Lomba $lomba, string $jenis)
+    {
+        abort_unless($lomba->pic_id === $request->user()->id, 404);
+        $query = DB::table('sertifikat')->where('lomba_id', $lomba->id)->where('jenis', $jenis);
+        Storage::disk('local')->delete((clone $query)->pluck('path')->all());
+        $query->delete();
+        if (! DB::table('sertifikat')->where('lomba_id', $lomba->id)->exists()) {
+            $lomba->posts()->where('jenis', 'sertifikat')->get()->each->delete();
+        }
+
+        return back()->with('success', "Sertifikat $jenis dihapus. Silakan unggah ulang.");
+    }
+
 
     public static function ringkasan(int $masuk, array $asing): string
     {
