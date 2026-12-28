@@ -31,8 +31,11 @@ class ProfileController extends Controller
                 ];
                 if ($user->role === 'mahasiswa') {
                     // NIM dan email dikunci: dipakai untuk mencocokkan sertifikat.
-                    unset($rules['email'], $rules['no_whatsapp']);
-                    $user->fill($request->validate($rules))->save();
+                    $data = $request->validate([
+                        'nama' => $rules['nama'],
+                        'no_whatsapp' => ['nullable', 'string', 'max:25', 'regex:/^(\+62|62|0)8[0-9]{7,13}$/'],
+                    ], ['no_whatsapp.regex' => 'Nomor WhatsApp tidak valid. Contoh: 081234567890.']);
+                    $user->fill($data)->save();
 
                     return back()->with('success', 'Profil berhasil diperbarui.');
                 }

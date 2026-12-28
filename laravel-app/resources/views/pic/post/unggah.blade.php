@@ -45,7 +45,7 @@
         @if ($sisa === 2)
             <script>
                 const kedua = document.getElementById('kotak-1'), tambah = document.getElementById('tambah');
-                const atur = (tampil) => { kedua.hidden = kedua.disabled = !tampil; tambah.hidden = tampil; };
+                const atur = (tampil) => { kedua.hidden = kedua.disabled = !tampil; tambah.style.display = tampil ? 'none' : ''; };
                 tambah.addEventListener('click', () => atur(true));
                 document.getElementById('hapus').addEventListener('click', () => atur(false));
             </script>
@@ -64,4 +64,16 @@
     @endif
 @endif
 </section>
+
+@push('scripts')
+    <script>
+        ['change', 'click'].forEach((kejadian) => document.addEventListener(kejadian, () => {
+            const semua = [...document.querySelectorAll('select[name^="jenis["]')];
+            const aktif = semua.filter((s) => ! s.closest('fieldset').disabled);
+            semua.forEach((a) => [...a.options].forEach((o) => {
+                o.disabled = o.value !== '' && aktif.some((b) => b !== a && b.value === o.value);
+            }));
+        }));
+    </script>
+@endpush
 @endsection
