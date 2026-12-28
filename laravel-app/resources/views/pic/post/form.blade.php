@@ -23,9 +23,6 @@
         <div class="callout callout-danger" style="margin-bottom:16px">
             Post ini disembunyikan AKAMA ({{ $post->alasan_disembunyikan }}). Setelah memperbaiki, kembali ke halaman lomba dan tekan <strong>Minta Tinjau Ulang</strong>.
         </div>
-   
-
-
     @endif
 
     <section class="card">
@@ -58,14 +55,14 @@
                     <small class="form-help">
                         Format <code>Nama | Keterangan | Peringkat</code>. Keterangan dan peringkat boleh dikosongkan; yang wajib hanya nama.
                         <strong>Jangan cantumkan NIM, email, atau nomor telepon</strong>, karena daftar ini tampil publik.
-                        @if (in_array($jenis, ['hasil_seleksi', 'pemenang'], true))
+                        @if ($pdfSaja)
                             Atau <a href="{{ route('pic.post.create', ['lomba' => $lomba, 'jenis' => $jenis]) }}">unggah file CSV/Excel</a>.
                         @endif
                     </small>
                 </div>
 
                 <div class="form-group" style="grid-column:1/-1">
-                    <label class="form-label" for="lampiran">Lampiran File <span class="text-muted">({{ $pdfSaja ? 'PDF' : 'PDF' }})</span></label>
+                    <label class="form-label" for="lampiran">Lampiran File <span class="text-muted">({{ $pdfSaja ? 'PDF' : 'PDF atau ZIP' }})</span></label>
                     @if ($post && $post->lampiran->where('tipe', 'file')->count())
                         <div class="file-list" style="margin-bottom:8px">
                             @foreach ($post->lampiran->where('tipe', 'file') as $lampiran)
@@ -76,11 +73,12 @@
                             @endforeach
                         </div>
                     @endif
-                    <input type="file" class="form-control" id="lampiran" name="lampiran[]" accept="{{ $seleksi ? '.pdf' : '.pdf,.zip' }}" multiple data-max-size="10" data-allowed-types="{{ $seleksi ? 'pdf' : 'pdf,zip' }}">
+                    <input type="file" class="form-control" id="lampiran" name="lampiran[]" accept="{{ $pdfSaja ? '.pdf' : '.pdf,.zip' }}" multiple data-max-size="10" data-allowed-types="{{ $pdfSaja ? 'pdf' : 'pdf,zip' }}">
                     <small class="form-help">Maksimal 20 file per unggahan, 10 MB per file.</small>
                 </div>
 
                 @include('pic.post.sertifikat-pemenang')
+
                 <div class="form-group" style="grid-column:1/-1">
                     <label class="form-label" for="tautan">Tautan Tambahan <span class="text-muted">(opsional)</span></label>
                     @if ($post && $post->lampiran->where('tipe', 'link')->count())
@@ -97,7 +95,6 @@
                     <small class="form-help">Format <code>Judul | https://alamat</code> atau hanya alamatnya. Pastikan tautan (Drive, dan sebagainya) dapat dibuka siapa saja.</small>
                 </div>
 
-                                @include('pic.post.sertifikat-pemenang')
                 <div id="blok-sertifikat" class="form-group" style="grid-column:1/-1;display:none">
                     <label class="form-label" for="jenis_sertifikat">Jenis sertifikat</label>
                     <select class="form-control" id="jenis_sertifikat" name="jenis_sertifikat" style="margin-bottom:10px"><option value="peserta">Peserta</option><option value="pemenang">Pemenang</option></select>

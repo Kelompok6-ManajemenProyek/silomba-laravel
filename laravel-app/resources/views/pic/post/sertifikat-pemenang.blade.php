@@ -18,17 +18,29 @@
         @for ($i = 0; $i < $sisa; $i++)
             <fieldset id="sert-{{ $i }}" style="border:1px solid #cbd5e1;border-radius:12px;padding:16px;margin-top:10px" @if ($i) hidden disabled @endif>
                 <label class="form-label">Jenis sertifikat</label>
-                <select class="form-control" name="jenis_sert[{{ $i }}]">
+                <select class="form-control" name="jenis_sert[{{ $i }}]" onchange="const f = this.parentElement.querySelector('input[type=file]'); f.disabled = ! this.value; if (! this.value) f.value = '';">
                     <option value="">Pilih jenis</option>
                     @foreach (array_diff(['peserta', 'pemenang'], $terkunci) as $j)
                         <option value="{{ $j }}" @selected(old("jenis_sert.$i") === $j)>{{ ucfirst($j) }}</option>
                     @endforeach
                 </select>
-                <input type="file" class="form-control" name="sertifikat[{{ $i }}][]" accept=".pdf,.zip" multiple style="margin-top:10px">
+                <input type="file" class="form-control" name="sertifikat[{{ $i }}][]" accept=".pdf,.zip" multiple style="margin-top:10px" @disabled(! old("jenis_sert.$i"))>
             </fieldset>
         @endfor
         @if ($sisa === 2)
-            <button type="button" class="btn btn-outline" style="margin-top:10px" onclick="const k = document.getElementById('sert-1'); k.hidden = k.disabled = false; this.hidden = true;">+ Tambah jenis sertifikat</button>
+            <button type="button" class="btn btn-outline" style="margin-top:10px" onclick="const k = document.getElementById('sert-1'); k.hidden = k.disabled = false; this.style.display = 'none';">+ Tambah jenis sertifikat</button>
         @endif
     </div>
 @endif
+
+    @push('scripts')
+        <script>
+            ['change', 'click'].forEach((kejadian) => document.addEventListener(kejadian, () => {
+                const semua = [...document.querySelectorAll('select[name^="jenis_sert["]')];
+                const aktif = semua.filter((s) => ! s.closest('fieldset').disabled);
+                semua.forEach((a) => [...a.options].forEach((o) => {
+                    o.disabled = o.value !== '' && aktif.some((b) => b !== a && b.value === o.value);
+                }));
+            }));
+        </script>
+    @endpush

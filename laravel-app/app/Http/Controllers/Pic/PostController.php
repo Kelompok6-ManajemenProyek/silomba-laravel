@@ -166,6 +166,17 @@ class PostController extends Controller
 
         // Soft delete: jejak tetap ada untuk AKAMA; berkas tetap disimpan.
         $post->delete();
+                // Sertifikat ikut dihapus bersama post-nya.
+        $jenisHapus = match (true) {
+            $post->jenis === 'sertifikat' => ['peserta', 'pemenang'],
+            $post->jenis === 'pemenang' && ! $lomba->posts()->where('jenis', 'pemenang')->exists() => ['pemenang'],
+            default => [],
+        };
+        if ($jenisHapus) {
+            $sertifikat = DB::table('sertifikat')->where('lomba_id', $lomba->id)->whereIn('jenis', $jenisHapus);
+            \Illuminate\Support\Facades\Storage::disk('local')->delete((clone $sertifikat)->pluck('path')->all());
+            $sertifikat->delete();
+        }
         Riwayat::catat('post.hapus', $post, 'Post "'.$post->judul.'" ('.$post->jenisLabel().') dihapus PIC dari lomba "'.$lomba->judul.'".');
 
         return redirect()->route('pic.lomba.show', $lomba)->with('success', 'Post dihapus dari halaman lomba.');
