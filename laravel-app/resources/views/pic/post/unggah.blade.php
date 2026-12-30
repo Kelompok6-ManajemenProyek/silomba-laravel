@@ -28,14 +28,14 @@
             @for ($i = 0; $i < $sisa; $i++)
                 <fieldset id="kotak-{{ $i }}" style="border:1px solid #cbd5e1;border-radius:12px;padding:16px" @if ($i) hidden disabled @endif>
                     <label class="form-label">Jenis sertifikat</label>
-                    <select class="form-control" name="jenis[{{ $i }}]" required>
+                    <select class="form-control" name="jenis[{{ $i }}]" required onchange="const f = this.parentElement.querySelector('input[type=file]'); f.disabled = ! this.value; if (! this.value) f.value = '';">
                         <option value="">Pilih jenis</option>
                         @foreach (array_diff(['peserta', 'pemenang'], $terkunci) as $j)
                             <option value="{{ $j }}">{{ ucfirst($j) }}</option>
                         @endforeach
                     </select>
                     <label class="form-label" style="margin-top:10px">File PDF atau ZIP</label>
-                    <input type="file" class="form-control" name="berkas[{{ $i }}][]" accept=".pdf,.zip" multiple required>
+                    <input type="file" class="form-control" name="berkas[{{ $i }}][]" accept=".pdf,.zip" multiple required disabled>
                     @if ($i)<button type="button" class="btn btn-sm btn-outline" id="hapus" style="margin-top:10px">Hapus kotak ini</button>@endif
                 </fieldset>
             @endfor

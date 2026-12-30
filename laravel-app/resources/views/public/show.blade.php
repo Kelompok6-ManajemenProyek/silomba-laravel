@@ -106,10 +106,13 @@
                     <button class="btn btn-outline">{{ \Illuminate\Support\Facades\DB::table('lomba_simpan')->where(['lomba_id' => $lomba->id, 'user_id' => auth()->id()])->exists() ? '★ Tersimpan (batalkan)' : '☆ Simpan Lomba' }}</button>
                 </form>
             @endif
-            @if (\Illuminate\Support\Facades\DB::table('sertifikat')->where('lomba_id', $lomba->id)->exists())
-                <div class="cta-box"><p class="small">Sertifikat sudah tersedia.</p>
-                    <a class="btn btn-primary" href="{{ route('mahasiswa.sertifikat') }}">{{ auth()->check() ? 'Sertifikat Saya' : 'Login untuk mengunduh' }}</a></div>
-            @endif
+                @if (\Illuminate\Support\Facades\DB::table('sertifikat')->where('lomba_id', $lomba->id)->exists())
+                    <div class="cta-box"><p class="small">Sertifikat sudah tersedia.</p>
+                        @if (! auth()->check() || auth()->user()->role === 'mahasiswa')
+                            <a class="btn btn-primary" href="{{ route('mahasiswa.sertifikat') }}">{{ auth()->check() ? 'Sertifikat Saya' : 'Login untuk mengunduh' }}</a>
+                        @endif
+                    </div>
+                @endif
 
             <div class="cta-box">
                 <h3 class="card-title" style="margin-bottom:8px">Pendaftaran</h3>
